@@ -29,8 +29,6 @@ Every point of the score comes from a named rule with a stated weight, so a user
 
 Login and register screens are in `docs/screenshots/01-login.png` and `docs/screenshots/02-register.png`. The mobile layout is in `docs/screenshots/09-mobile.png`.
 
-Demo: replace this line with a link to a short screen recording (30 to 60 seconds) if you record one.
-
 ## Technologies
 
 | Layer | Choice | Why |
