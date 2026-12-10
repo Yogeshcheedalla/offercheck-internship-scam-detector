@@ -11,8 +11,11 @@
     "format:check": "prettier --check \"src/**/*.js\" \"tests/**/*.js\""
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "Cheedalla Yogesh",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.19"
+  },
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
