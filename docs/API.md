@@ -94,9 +94,9 @@ All `/api/checks` routes require `Authorization: Bearer <token>`.
 - **Auth:** Bearer token required
 - **Body** (`.strict()`):
   - `text` (string, required): trimmed, `20..8000` chars
-  - `company` (string, optional): trimmed, max `120` chars (`""` treated as omitted)
-  - `role` (string, optional): trimmed, max `120` chars (`""` treated as omitted)
-  - `website` (string, optional): trimmed, max `200` chars (`""` treated as omitted)
+  - `company` (string, optional): trimmed, max `120` chars (`""` is accepted and stored as an empty string)
+  - `role` (string, optional): trimmed, max `120` chars (`""` is accepted and stored as an empty string)
+  - `website` (string, optional): trimmed, max `200` chars (`""` is accepted and stored as an empty string)
   - `contactEmail` (string, optional): trimmed, valid email, max `200` chars (`""` treated as omitted)
   - `stipend` (number, optional): `0..10000000`
 - **Example request:**
