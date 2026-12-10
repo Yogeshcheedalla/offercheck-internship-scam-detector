@@ -60,6 +60,23 @@ const rules = [
     },
   },
   {
+    id: 'PROFILE_ASK',
+    weight: 18,
+    title: 'Asks for Aadhaar, PAN or bank details before an offer',
+    explain:
+      'Real employers do not ask for Aadhaar, PAN, bank account details, a cancelled cheque or a photo of ID before there is an offer or joining date.',
+    advice: 'Do not share identity or bank documents before receiving a verified offer letter.',
+    test: ({ text }) => {
+      if (/(after\s+(joining|offer|receiving\s+an?\s+offer)|on\s+joining|joining\s+date)/i.test(text)) {
+        return null;
+      }
+      const m = text.match(
+        /(aadhaar\s*(number|card|uid|details)|pan\s*(card|number|details)|bank\s*account\s*(details|number)|cancelled\s*cheque|photo\s*of\s*(your\s*)?(id|aadhaar|pan))/i
+      );
+      return m ? m[0] : null;
+    },
+  },
+  {
     id: 'PAY_AFTER_SELECTION',
     weight: 15,
     title: '"Pay after selection" style wording',

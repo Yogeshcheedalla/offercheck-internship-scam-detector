@@ -90,6 +90,65 @@ describe('evaluate', () => {
   test('empty input does not throw', () => {
     expect(() => evaluate({})).not.toThrow();
   });
+  test('flags Aadhaar and PAN requests before an offer with weight 18', () => {
+    const r = evaluate({
+      ...good,
+      text: `${good.text} Send your Aadhaar number and PAN card before the interview.`,
+    });
+    const flag = r.flags.find((f) => f.id === 'PROFILE_ASK');
+    expect(flag).toBeDefined();
+    expect(flag.weight).toBe(18);
+    expect(r.score).toBe(18);
+  });
+  test('does not flag Aadhaar-linked salary account mentioned after joining', () => {
+    const r = evaluate({
+      ...good,
+      text: `${good.text} An Aadhaar-linked salary account is needed only after joining.`,
+    });
+    expect(ids(r)).not.toContain('PROFILE_ASK');
+    expect(r.score).toBe(0);
+  });
+  test('handles an 8000-character posting without throwing', () => {
+    const longText = `${good.text} ${'a'.repeat(8000 - good.text.length - 1)}`;
+    const r = evaluate({ ...good, text: longText });
+    expect(r.score).toBe(0);
+    expect(r.level).toBe('low');
+    expect(r.flags).toEqual([]);
+  });
+  test('handles non-English unicode text and returns a valid result', () => {
+    const r = evaluate({
+      ...good,
+      text: 'इंटर्नशिप अवसर: आप बैकएंड API बनाएंगे और टीम के साथ काम करेंगे। 🚀',
+    });
+    expect(r.score).toBe(8);
+    expect(r.level).toBe('low');
+    expect(ids(r)).toEqual(['VAGUE_POSTING']);
+  });
+  test('treats stipend of 0 as no stipend and adds no pay flag', () => {
+    const r = evaluate({ ...good, stipend: 0 });
+    expect(ids(r)).not.toContain('UNREALISTIC_PAY');
+    expect(ids(r)).not.toContain('HIGH_PAY_FOR_INTERN');
+    expect(r.score).toBe(0);
+  });
+  test('negative reportCount adds no community flag', () => {
+    const r = evaluate({ ...good, reportCount: -3 });
+    expect(ids(r)).not.toContain('COMMUNITY_REPORTS');
+    expect(r.score).toBe(0);
+  });
+  test('maximal scam posting caps score at 100 and sorts flags by descending weight', () => {
+    const r = evaluate({
+      website: 'google-careers-india.xyz',
+      contactEmail: 'hr.google@gmail.com',
+      stipend: 150000,
+      role: 'Intern',
+      reportCount: 4,
+      text: 'Registration fee Rs 999 required. Send Aadhaar number and PAN card. Pay after selection. 100% placement guaranteed. WhatsApp only: 9999999999. Limited seats, apply immediately!',
+    });
+    expect(r.score).toBe(100);
+    const weights = r.flags.map((f) => f.weight);
+    expect(weights.length).toBeGreaterThanOrEqual(8);
+    expect(weights).toEqual([...weights].sort((a, b) => b - a));
+  });
 });
 
 describe('normalizeCompany', () => {

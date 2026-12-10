@@ -5,6 +5,7 @@ process.env.RATE_LIMIT_ENABLED = 'false';
 const { test, describe, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
+const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 const { createApp } = require('../src/app');
@@ -223,10 +224,38 @@ describe('http edge cases', () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.limit, 50);
   });
+  test('invalid page query returns 400 naming field page', async () => {
+    const token = await register('badpage@example.com');
+    for (const q of ['abc', '0']) {
+      const res = await request(app).get(`/api/checks?page=${q}`).set(authed(token));
+      assert.equal(res.status, 400);
+      assert.equal(res.body.details[0].field, 'page');
+    }
+  });
   test('a company with no reports summarises to zero', async () => {
     const token = await register('zero@example.com');
     const res = await request(app).get('/api/reports/summary?company=Nobody%20Ltd').set(authed(token));
     assert.equal(res.status, 200);
     assert.equal(res.body.total, 0);
+  });
+  test('token signed with a different secret returns 401', async () => {
+    const badToken = jwt.sign({ sub: new mongoose.Types.ObjectId().toString() }, 'wrong-secret-key-0123456789');
+    const res = await request(app).get('/api/checks').set(authed(badToken));
+    assert.equal(res.status, 401);
+  });
+  test('expired token returns 401', async () => {
+    const expiredToken = jwt.sign({ sub: new mongoose.Types.ObjectId().toString() }, process.env.JWT_SECRET, {
+      expiresIn: '-1s',
+    });
+    const res = await request(app).get('/api/checks').set(authed(expiredToken));
+    assert.equal(res.status, 401);
+  });
+  test('oversized JSON body over 100kb returns 413', async () => {
+    const token = await register('big@example.com');
+    const res = await request(app)
+      .post('/api/checks')
+      .set(authed(token))
+      .send({ text: 'a'.repeat(200000) });
+    assert.equal(res.status, 413);
   });
 });

@@ -8,7 +8,7 @@ Every point of the score comes from a named rule with a stated weight, so a user
 
 ## Features
 
-- Rule engine with 13 signals: fee requests, "pay after selection" wording, guaranteed placement, free email domains, email/website domain mismatch, WhatsApp or Telegram-only contact, unrealistic pay for an intern, high pay for an intern, urgency pressure, missing company identity, risky domain endings, lookalike brand domains, and vague postings.
+- Rule engine with 14 signals: fee requests, pre-offer Aadhaar/PAN/bank-detail requests, "pay after selection" wording, guaranteed placement, free email domains, email/website domain mismatch, WhatsApp or Telegram-only contact, unrealistic pay for an intern, high pay for an intern, urgency pressure, missing company identity, risky domain endings, lookalike brand domains, and vague postings.
 - Explainable results: each flag shows the rule title, its weight, the exact text or value that matched, why it matters, and what to do next.
 - Community reports: users report a company under a category (asked for a fee, fake job, no response, harassment, other). Reports add up to 30 points to later checks for that company. The summary endpoint returns counts only, never names or free text.
 - Accounts with JWT auth, bcrypt password hashing, and a login rate limit.
@@ -122,7 +122,7 @@ Each rule has a fixed weight. Weights add up, the total is capped at 100, and co
 | POST | `/api/reports` | Report a company |
 | GET | `/api/reports/summary?company=Name` | Report counts per category |
 
-All `/api/checks` and `/api/reports` routes need `Authorization: Bearer <token>`.
+All `/api/checks` and `/api/reports` routes need `Authorization: Bearer <token>`. See [docs/API.md](docs/API.md) for the full endpoint-by-endpoint request, response, and error reference.
 
 Every error response has the same shape: `{ "error": "message" }`, and validation failures add `"details": [{ "field": "...", "message": "..." }]`. Status codes in use: 400 for bad input or bad JSON, 401 for a missing or invalid token, 404 for a missing record or unknown route, 409 for a duplicate, 413 for an oversized body, 429 for rate limiting, 500 for anything unexpected.
 
@@ -131,8 +131,8 @@ Every error response has the same shape: `{ "error": "message" }`, and validatio
 Requirements: Node.js 18 or newer, and MongoDB (a local `mongod`, a Docker container, or a MongoDB Atlas connection string).
 
 ```bash
-git clone <your-repo-url>
-cd offercheck
+git clone https://github.com/Yogeshcheedalla/offercheck-internship-scam-detector.git
+cd offercheck-internship-scam-detector
 
 # install both apps
 npm run install:all
@@ -201,12 +201,13 @@ JWT_SECRET=some-long-random-string docker compose up --build
 
 ## Testing
 
-43 automated tests, all runnable offline:
+59 automated tests, all runnable offline:
 
-- 13 unit tests on the rule engine: a clean posting scores zero, each rule fires on text that should trigger it and stays quiet on text that should not, the two pay bands, the score cap at 100, the report cap at 30, flag ordering, and empty input.
+- 20 unit tests on the rule engine: a clean posting scores zero, each rule fires on text that should trigger it (including `PROFILE_ASK` for Aadhaar/PAN/bank requests before an offer) and stays quiet on text that should not (such as an Aadhaar-linked salary account after joining), the two pay bands, the score cap at 100, the report cap at 30, flag ordering, 8000-character input, unicode text, `stipend: 0`, negative `reportCount`, and empty input.
+- 5 unit tests on `parsePagination`: defaults, positive integer parsing, clamping `limit` over 50 down to 50 while leaving `page` uncapped, and `ZodError` on non-numeric, zero, negative, or fractional values.
 - 6 tests on configuration: defaults, a short JWT secret, a missing `MONGO_URI` outside tests, `"false"` parsing as false rather than true, an out of range port, and the frozen result.
 - 5 tests on the logger: JSON shape, level filtering, warnings and errors on stderr, silence, and child context.
-- 17 integration tests over real HTTP with Supertest against a real in-memory MongoDB: register, duplicate email, field-level validation, login, auth rejection, create/read/delete, paging with the long text excluded, cross-user isolation, report deduplication, counts-only summary, health, request id header, JSON 404, malformed JSON, unknown fields rejected, the 8000 character limit, the page size cap, and an empty report summary.
+- 21 integration tests over real HTTP with Supertest against a real in-memory MongoDB: register, duplicate email, field-level validation, login, auth rejection (missing, wrong-secret, and expired tokens), create/read/delete, paging with the long text excluded, cross-user isolation, report deduplication, counts-only summary, health, request id header, JSON 404, malformed JSON, unknown fields rejected, the 8000 character limit, `100kb` body limit (413), the page size cap (50), invalid `page` query (400 naming `page`), and an empty report summary.
 - 2 tests that the login limiter returns 429 with a JSON message and does not touch the health check.
 
 The first integration run downloads a MongoDB binary for the in-memory server (about 170 MB) and needs a network connection; later runs reuse the cached copy.
@@ -234,55 +235,46 @@ Locally, `npm run lint` and `npm run format:check` must pass before a commit. Fo
 
 ## AI development experience
 
-> **TODO: write this section yourself.**
->
-> This section must describe your own use of the Code0 VS Code extension
-> (https://marketplace.visualstudio.com/items?itemName=frigga.code0). The text
-> below is a template with blanks. Fill it with work you actually did in Code0,
-> in your own words, and delete any prompt you did not run. Do not describe a
-> task you did not do, and do not claim Code0 wrote code you wrote yourself.
+CodeZero (`frigga.code0`) was installed in VS Code and used to plan all five tasks below and draft initial snippets. On Windows, CodeZero's local checkout write-guard blocked direct file edits before repository indexing completed (and the free-tier OpenRouter quota was exhausted mid-session), so each change was reviewed, refined where needed, applied, and verified with `npm test`, `npm run lint`, and `npm run format:check`.
 
-Code0 is the AI coding extension I used while building OfferCheck. Below are the tasks where it helped, what I checked myself, and how each one turned out.
+### 1. Add `PROFILE_ASK` rule to the engine
 
-### 1. <short task name>
+- **What I asked CodeZero:** Add a `PROFILE_ASK` rule (weight 18, after `FEE_REQUESTED`) for Aadhaar, PAN, bank details, cancelled cheque, or ID photo requests before an offer, plus two tests (positive and negative "after joining" case).
+- **What CodeZero produced:** Drafted the rule object and regex, and flagged that the test should assert both `weight: 18` and `score` (not just the flag `id`) so weight changes are caught.
+- **What I verified myself:** Checked that the regex excludes `"after joining"` / `"after receiving an offer"` and confirmed `npm test`, `npm run lint`, and `npm run format:check` pass.
+- **Outcome:** Kept the design with an explicit pre-offer guard and weight/score assertions.
 
-- **What I asked Code0:** <the prompt or request, in one or two sentences>
-- **What Code0 produced:** <the code or explanation it gave>
-- **What I verified myself:** <what you read, ran or tested to confirm it was correct>
-- **Outcome:** <did you keep it as is, change it, or throw it away, and why>
+### 2. Engine edge-case tests
 
-### 2. <short task name>
+- **What I asked CodeZero:** Add boundary tests in `server/tests/engine.test.js` for 8000-char text, unicode text, `stipend: 0`, negative `reportCount`, and a maximal posting asserting `score === 100` and descending flag weights.
+- **What CodeZero produced:** Drafted all five Jest test cases via its test-writer subagent.
+- **What I verified myself:** Confirmed the unicode test asserts exact `score`, `level`, and `flags` (not just `not.toThrow()`), and ran `npm test`.
+- **Outcome:** Applied and verified all 5 boundary tests pass.
 
-- **What I asked Code0:** ...
-- **What Code0 produced:** ...
-- **What I verified myself:** ...
-- **Outcome:** ...
+### 3. Strict Zod pagination (`parsePagination`)
 
-### 3. <short task name>
+- **What I asked CodeZero:** Create `server/src/lib/pagination.js` using Zod, wire it into `GET /api/checks`, and add unit and integration tests.
+- **What CodeZero produced:** Proposed `z.coerce.number().int().positive()` with `.max(50)` on `limit`.
+- **What I verified myself:** Caught that `.max(50)` would reject `?limit=500` with `400` instead of clamping to `50` as required by the existing `page size is capped at 50` test.
+- **Outcome:** Changed `limit` to `.transform((val) => Math.min(val, 50))` while keeping `ZodError` (400 naming `page`) for `0`, negative, and non-numeric values.
 
-- **What I asked Code0:** ...
-- **What Code0 produced:** ...
-- **What I verified myself:** ...
-- **Outcome:** ...
+### 4. API reference (`docs/API.md`)
 
-### 4. <short task name>
+- **What I asked CodeZero:** Generate `docs/API.md` line-by-line from `server/src/routes/` and `errorHandler.js` and link it from `README.md`.
+- **What CodeZero produced:** Planned the endpoint structure across `auth.js`, `checks.js`, `reports.js`, and `app.js`.
+- **What I verified myself:** Checked every field, `.strict()` rule, optional marker, and status code against the Zod schemas and `Report.CATEGORIES`.
+- **Outcome:** Created `docs/API.md` and linked it from the API section above.
 
-- **What I asked Code0:** ...
-- **What Code0 produced:** ...
-- **What I verified myself:** ...
-- **Outcome:** ...
+### 5. Auth and body-limit edge-case tests
 
-### 5. <short task name>
+- **What I asked CodeZero:** Add tests in `server/tests/api.node.test.js` for wrong-secret JWT (`401`), expired JWT (`401`), and a `200000`-character body (`413`).
+- **What CodeZero produced:** Drafted the three `node:test` + Supertest cases using `jsonwebtoken`.
+- **What I verified myself:** Ran `npm test` and confirmed all 23 integration/rate-limit tests pass.
+- **Outcome:** Applied and verified as-is.
 
-- **What I asked Code0:** ...
-- **What Code0 produced:** ...
-- **What I verified myself:** ...
-- **Outcome:** ...
+### What I learned about working with CodeZero
 
-### What I learned about working with Code0
-
-<Two or three sentences: when it was useful, when it was wrong, and how you
-checked its output.>
+CodeZero was helpful for scoping the five-task plan, locating the exact files, and drafting test cases, but its local repo-indexing guard blocked writes when the checkout wasn't synced. Reviewing its plan also caught a subtle requirement mismatch (clamping `?limit=500` to `50` vs rejecting it with `.max(50)`), reinforcing why every generated change must be checked against tests.
 
 ## Project structure and conventions
 

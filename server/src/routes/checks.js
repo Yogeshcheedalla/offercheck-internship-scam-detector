@@ -5,6 +5,7 @@ const Check = require('../models/Check');
 const Report = require('../models/Report');
 const auth = require('../middleware/auth');
 const { evaluate, normalizeCompany } = require('../engine/rules');
+const { parsePagination } = require('../lib/pagination');
 
 const router = express.Router();
 router.use(auth);
@@ -46,11 +47,10 @@ router.post('/', async (req, res, next) => {
   }
 });
 
-// Newest first, with simple paging: ?page=1&limit=10
+// Newest first, with validated paging: ?page=1&limit=10
 router.get('/', async (req, res, next) => {
   try {
-    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
+    const { page, limit } = parsePagination(req.query);
     const filter = { user: req.userId };
     const [items, total] = await Promise.all([
       Check.find(filter)
