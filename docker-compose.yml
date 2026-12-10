@@ -1,0 +1,26 @@
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    ports:
+      - '27017:27017'
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      - mongo
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      MONGO_URI: mongodb://mongo:27017/offercheck
+      JWT_SECRET: ${JWT_SECRET:-change-me-to-a-long-random-string-at-least-16-chars}
+      CLIENT_ORIGIN: http://localhost:4000
+      LOG_LEVEL: info
+    ports:
+      - '4000:4000'
+
+volumes:
+  mongo-data:
