@@ -28,5 +28,4 @@ export const api = {
   getCheck: (id) => call(`/checks/${id}`),
   deleteCheck: (id) => call(`/checks/${id}`, { method: 'DELETE' }),
   report: (body) => call('/reports', { method: 'POST', body }),
-  reportSummary: (company) => call(`/reports/summary?company=${encodeURIComponent(company)}`),
 };
