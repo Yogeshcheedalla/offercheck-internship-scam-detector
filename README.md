@@ -66,10 +66,10 @@ offercheck/
       routes/reports.js      create a report, counts-only summary
       engine/rules.js        pure rule engine, no database and no network
     tests/
-      engine.test.js         13 unit tests for the rule engine (Jest)
+      engine.test.js         20 unit tests for the rule engine (Jest)
       config.test.js          6 tests for configuration parsing and failure messages (Jest)
       logger.test.js          5 tests for log levels, output stream and child context (Jest)
-      api.node.test.js       17 integration tests over HTTP (node:test + Supertest)
+      api.node.test.js       21 integration tests over HTTP (node:test + Supertest)
       rate-limit.node.test.js 2 tests that the limiter returns 429 (node:test)
   client/
     src/
@@ -126,7 +126,7 @@ Every error response has the same shape: `{ "error": "message" }`, and validatio
 
 ## Setup and installation
 
-Requirements: Node.js 18 or newer, and MongoDB (a local `mongod`, a Docker container, or a MongoDB Atlas connection string).
+Requirements: Node.js 20.19 or newer (CI uses Node 20), and MongoDB (a local `mongod`, a Docker container, or a MongoDB Atlas connection string).
 
 ```bash
 git clone https://github.com/Yogeshcheedalla/offercheck-internship-scam-detector.git
@@ -225,7 +225,7 @@ Locally, `npm run lint` and `npm run format:check` must pass before a commit. Fo
 - The rules are English and India-oriented. The pay bands assume INR per month, and the brand list for lookalike domains is short.
 - The app does not fetch or crawl the posting URL, and it does not check whether a domain was registered recently. The user supplies the text.
 - Company matching is a normalized string, so "Acme Pvt Ltd" and "ACME" match, but spelling variants do not.
-- Report counts are not rate limited beyond one report per user, company and category. A determined user with many accounts could inflate them.
+- Report counts are not rate limited beyond one report per user, company and category, so a single account can file up to five reports (one per category) and reach the full 30-point cap on its own.
 - Rate limiting is per IP and held in memory, so it resets on restart and does not coordinate across several server instances. A shared store such as Redis would be the next step.
 - Logs go to stdout as JSON and are not shipped anywhere. A production deployment would forward them to a log service.
 - No email verification, no password reset, and no way to revoke a token before it expires.
