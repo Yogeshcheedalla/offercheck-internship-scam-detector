@@ -166,7 +166,8 @@ describe('reports', () => {
       .send({ company: 'Shady Co', category: 'fake_job', details: 'secret detail' });
     await request(app).post('/api/reports').set(authed(t2)).send({ company: 'shady co.', category: 'fake_job' });
     const s = await request(app).get('/api/reports/summary?company=Shady%20Co').set(authed(t1));
-    assert.partialDeepStrictEqual(s.body, { total: 2, byCategory: { fake_job: 2 } });
+    assert.equal(s.body.total, 2);
+    assert.deepEqual(s.body.byCategory, { fake_job: 2 });
     assert.ok(!JSON.stringify(s.body).includes('secret detail'));
     assert.equal((await request(app).get('/api/reports/summary').set(authed(t1))).status, 400);
     assert.equal(
